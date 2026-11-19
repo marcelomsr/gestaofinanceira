@@ -915,7 +915,10 @@ class ProventoApp {
       )
       .join('');
 
-    const monthlySummaryRows = this.monthlySummary
+    const monthlySummary = this.monthlySummary;
+    const monthlySummaryTotal = monthlySummary.reduce((sum, { total }) => sum + total, 0);
+    const monthlySummaryAverage = monthlySummary.length > 0 ? monthlySummaryTotal / monthlySummary.length : 0;
+    const monthlySummaryRows = monthlySummary
       .map(
         ({ month, total }) => `
           <tr>
@@ -1093,11 +1096,21 @@ class ProventoApp {
               </thead>
               <tbody>
                 ${
-                  this.monthlySummary.length === 0
+                  monthlySummary.length === 0
                     ? '<tr><td colspan="2" class="empty">Nenhum provento encontrado para estes filtros.</td></tr>'
                     : monthlySummaryRows
                 }
               </tbody>
+              <tfoot>
+                <tr>
+                  <td><strong>Total</strong></td>
+                  <td><strong>${currencyFormatter.format(monthlySummaryTotal)}</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Média</strong></td>
+                  <td><strong>${currencyFormatter.format(monthlySummaryAverage)}</strong></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
