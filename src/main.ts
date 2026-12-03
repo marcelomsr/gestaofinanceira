@@ -19,6 +19,7 @@ const authorizedEmails = new Set(['marcelosr6@gmail.com', 'juuhdealmeida@gmail.c
 type SummaryFilters = {
   year: string;
   month: string;
+  ticker: string;
   selectedTypes: string[];
 };
 
@@ -97,6 +98,7 @@ const getCurrentSummaryFilters = (): SummaryFilters => {
   return {
     year: String(now.getFullYear()),
     month: String(now.getMonth() + 1).padStart(2, '0'),
+    ticker: '',
     selectedTypes: [],
   };
 };
@@ -210,6 +212,12 @@ class ProventoApp {
     );
   }
 
+  private get availableTickers() {
+    return [...new Set(this.proventos.map((provento) => provento.ticker).filter(Boolean))].sort(
+      (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }),
+    );
+  }
+
   private get filteredTypes() {
     return new Set(this.summaryFilters.selectedTypes);
   }
@@ -247,7 +255,9 @@ class ProventoApp {
       .filter((provento) => {
         return (
           provento.dataPagamento.slice(0, 4) === this.summaryFilters.year &&
-          provento.dataPagamento.slice(5, 7) === this.summaryFilters.month &&
+          (!this.summaryFilters.month ||
+            provento.dataPagamento.slice(5, 7) === this.summaryFilters.month) &&
+          (!this.summaryFilters.ticker || provento.ticker === this.summaryFilters.ticker) &&
           this.matchesSelectedTypes(provento)
         );
       })
@@ -307,7 +317,7 @@ class ProventoApp {
     this.render();
   }
 
-  private setSummaryFilter(field: 'year' | 'month', value: string) {
+  private setSummaryFilter(field: 'year' | 'month' | 'ticker', value: string) {
     this.summaryFilters = {
       ...this.summaryFilters,
       [field]: value,
@@ -738,6 +748,11 @@ class ProventoApp {
       this.setSummaryFilter('month', (event.currentTarget as HTMLSelectElement).value);
     });
 
+    const summaryTickerSelect = this.root.querySelector<HTMLSelectElement>('#summary-ticker');
+    summaryTickerSelect?.addEventListener('change', (event) => {
+      this.setSummaryFilter('ticker', (event.currentTarget as HTMLSelectElement).value);
+    });
+
     this.root.querySelectorAll<HTMLInputElement>('[data-summary-type-index]').forEach((checkbox) => {
       checkbox.addEventListener('change', () => {
         const type = this.availableTypes[Number(checkbox.dataset.summaryTypeIndex)];
@@ -915,6 +930,16 @@ class ProventoApp {
       )
       .join('');
 
+    const tickerOptions = this.availableTickers
+      .map(
+        (ticker) => `
+          <option value="${this.escapeHtml(ticker)}" ${ticker === this.summaryFilters.ticker ? 'selected' : ''}>
+            ${this.escapeHtml(ticker)}
+          </option>
+        `,
+      )
+      .join('');
+
     const monthlySummary = this.monthlySummary;
     const monthlySummaryTotal = monthlySummary.reduce((sum, { total }) => sum + total, 0);
     const monthlySummaryAverage = monthlySummary.length > 0 ? monthlySummaryTotal / monthlySummary.length : 0;
@@ -1063,6 +1088,7 @@ class ProventoApp {
             <div class="field">
               <label for="summary-month">Mes</label>
               <select id="summary-month">
+                <option value="" ${!this.summaryFilters.month ? 'selected' : ''}>Todos os meses</option>
                 ${monthOptions}
               </select>
             </div>
@@ -1116,7 +1142,16 @@ class ProventoApp {
         </section>
 
         <section class="panel">
-          <h2>Proventos de ${this.summaryFilters.month}/${this.summaryFilters.year}</h2>
+          <h2>Proventos de ${this.summaryFilters.month ? `${this.summaryFilters.month}/` : ''}${this.summaryFilters.year}</h2>
+          <div class="toolbar">
+            <label for="summary-ticker">
+              Ticker
+              <select id="summary-ticker">
+                <option value="" ${!this.summaryFilters.ticker ? 'selected' : ''}>Todos os tickers</option>
+                ${tickerOptions}
+              </select>
+            </label>
+          </div>
           <div class="status compact-status">
             <span class="chip">Registros: ${this.monthlyDetails.length}</span>
             <span class="chip">Total: ${currencyFormatter.format(this.monthlyDetailsTotal)}</span>
@@ -1134,7 +1169,7 @@ class ProventoApp {
               <tbody>
                 ${
                   this.monthlyDetails.length === 0
-                    ? '<tr><td colspan="4" class="empty">Nenhum provento encontrado para este mes.</td></tr>'
+                    ? '<tr><td colspan="4" class="empty">Nenhum provento encontrado para estes filtros.</td></tr>'
                     : monthlyDetailsRows
                 }
               </tbody>
